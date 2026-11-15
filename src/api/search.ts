@@ -1,8 +1,9 @@
 /**
  * Client for the backend's online product search (GET /search?q=...).
- * Set EXPO_PUBLIC_API_URL in mobile/.env, e.g. http://192.168.1.13:3000
- * (your Mac's address on the same Wi-Fi as the phone).
+ * In development the backend address is found automatically (see resolveApiUrl).
  */
+
+import Constants from 'expo-constants';
 
 export type OnlineCategory =
   | 'tops'
@@ -44,7 +45,18 @@ export type OnlineSearchResponse = {
   searchedAt: string;
 };
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+/**
+ * Backend address. EXPO_PUBLIC_API_URL wins if set (e.g. a deployed server);
+ * otherwise, in development, use the Mac that serves the app (its Wi-Fi
+ * address changes, so it isn't hard-coded) on the backend's port 3000.
+ */
+function resolveApiUrl(): string | undefined {
+  if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
+  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  return host ? `http://${host}:3000` : undefined;
+}
+
+const API_URL = resolveApiUrl();
 
 /** Searches can take a while: the backend runs several web searches. */
 const TIMEOUT_MS = 90_000;
@@ -59,7 +71,7 @@ export async function searchOnline(
   filters: SearchFilterParams,
   signal?: AbortSignal,
 ): Promise<OnlineSearchResponse> {
-  if (!API_URL) throw new SearchError('Online search is not set up yet (EXPO_PUBLIC_API_URL is missing).');
+  if (!API_URL) throw new SearchError('Online search is not set up yet (backend address not found).');
 
   // Plain AbortController + timer: AbortSignal.timeout/any aren't guaranteed in React Native.
   const controller = new AbortController();
